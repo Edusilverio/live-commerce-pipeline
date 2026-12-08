@@ -42,4 +42,23 @@ function gravarBase(arq, base) {
   fs.renameSync(arq + '.tmp', arq);
 }
 
-module.exports = { consolidar, lerBase, gravarBase };
+// Escolhe na base quais lives o coletor do Painel da LIVE vai abrir.
+// salas: lista de room_id (ignora o resto). creators: lista de creator_usuario.
+// Período: datas (lista de AAAA-MM-DD), ou de/ate, ou todas. Ordem: creator, depois início da live.
+function escolherLives(base, { salas, creators, datas, de, ate, todas } = {}) {
+  let ls = [...base.values()];
+  if (salas && salas.length) {
+    const pedidas = new Set(salas);
+    const achadas = ls.filter((l) => pedidas.has(l.room_id));
+    const fora = salas.filter((s) => !base.has(s)).map((s) => ({ room_id: s, creator_usuario: null, data: null }));
+    return [...achadas, ...fora];
+  }
+  if (creators && creators.length) { const c = new Set(creators.map((x) => x.replace(/^@/, '').toLowerCase())); ls = ls.filter((l) => c.has(String(l.creator_usuario).toLowerCase())); }
+  if (!todas) {
+    if (datas && datas.length) ls = ls.filter((l) => datas.includes(l.data));
+    else ls = ls.filter((l) => l.data && (!de || l.data >= de) && (!ate || l.data <= ate));
+  }
+  return ls.sort((a, b) => String(a.creator_usuario).localeCompare(String(b.creator_usuario)) || String(a.inicio_ts).localeCompare(String(b.inicio_ts)));
+}
+
+module.exports = { consolidar, lerBase, gravarBase, escolherLives };

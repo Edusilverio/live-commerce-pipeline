@@ -10,15 +10,9 @@
   "macro_dias_atualizar": 7,
   "partner_center": {
     "url": "https://partner.tiktokshop.com/compass/seller-service/live?live_tab=all_lives",
-    "perfil_dir": "perfis/partner-center"
+    "perfil_dir": "perfis/partner-center",
+    "painel_url": "https://partner.tiktokshop.com/workbench/live/overview?room_id={room_id}&region=BR&biz_role=1&partner_id=7400000000000000099"
   },
   "dias_para_estabilizar": 3,
-  "pausa_entre_lives_s": 5,
-  "contas": [
-    {
-      "cliente": "Lumière",
-      "url_modelo": "https://seller-br.tiktok.com/workbench/live/overview?room_id={room_id}",
-      "lista_url": "https://seller-br.tiktok.com/workbench/live/list"
-    }
-  ]
+  "pausa_entre_lives_s": 5
 }
