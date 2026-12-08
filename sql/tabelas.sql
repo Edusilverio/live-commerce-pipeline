@@ -58,6 +58,19 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.live_diagnostico` (
   pilar STRING, criterio STRING, ok BOOL, prioridade BOOL, comparacao STRING, dicas ARRAY<STRING>, roteiro ARRAY<STRING>
 ) PARTITION BY data CLUSTER BY cliente, room_id;
 
+-- Comentários do replay: um por linha, sem usuário (e-mail, @menções e telefone mascarados na captura).
+-- t_s = segundos desde o início da live. Cobertura da leitura em lives.trechos_lidos / trechos_total.
+CREATE TABLE IF NOT EXISTS `${DATASET}.live_comentarios` (
+  coleta_id STRING, room_id STRING, cliente STRING, data DATE, coletado_em TIMESTAMP,
+  comentario_id STRING, t_s FLOAT64, texto STRING, repetido BOOL, temas ARRAY<STRING>
+) PARTITION BY data CLUSTER BY cliente, room_id;
+
+-- Colunas acrescentadas depois da criação de `lives` (comentários).
+ALTER TABLE `${DATASET}.lives` ADD COLUMN IF NOT EXISTS comentarios_lidos INT64;
+ALTER TABLE `${DATASET}.lives` ADD COLUMN IF NOT EXISTS trechos_lidos INT64;
+ALTER TABLE `${DATASET}.lives` ADD COLUMN IF NOT EXISTS trechos_total INT64;
+ALTER TABLE `${DATASET}.lives` ADD COLUMN IF NOT EXISTS comentarios_erro STRING;
+
 CREATE TABLE IF NOT EXISTS `${DATASET}.raw_respostas` (
   coleta_id STRING, room_id STRING, cliente STRING, data DATE, coletado_em TIMESTAMP,
   endpoint STRING, stats_types ARRAY<INT64>, payload JSON

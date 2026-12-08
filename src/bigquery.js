@@ -3,7 +3,7 @@ const os = require('os');
 const path = require('path');
 const { BigQuery } = require('@google-cloud/bigquery');
 
-const TABELAS = ['lives', 'live_produtos', 'live_fixacoes', 'live_trafego', 'live_publico', 'live_seguidores', 'live_curva', 'live_acoes', 'live_videos', 'live_diagnostico', 'raw_respostas'];
+const TABELAS = ['lives', 'live_produtos', 'live_fixacoes', 'live_trafego', 'live_publico', 'live_seguidores', 'live_curva', 'live_acoes', 'live_videos', 'live_diagnostico', 'live_comentarios', 'raw_respostas'];
 
 function cliente(cfg) {
   return new BigQuery({ projectId: cfg.projeto, location: cfg.local || 'US' });

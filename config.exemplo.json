@@ -14,5 +14,6 @@
     "painel_url": "https://partner.tiktokshop.com/workbench/live/overview?room_id={room_id}&region=BR&biz_role=1&partner_id=7400000000000000099"
   },
   "pausa_entre_lives_s": 5,
-  "horas_para_estabilizar": 24
+  "horas_para_estabilizar": 24,
+  "comentarios": "inteiro"
 }
