@@ -63,26 +63,23 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.raw_respostas` (
   endpoint STRING, stats_types ARRAY<INT64>, payload JSON
 ) PARTITION BY data CLUSTER BY cliente, room_id, endpoint;
 
--- macro_lives do Partner Center (Análise de LIVE › Exportar dados de LIVE): uma linha por live por exportação.
--- Cada exportação traz todas as lives, então a mesma live aparece em todas as fotos; vw_macro_lives fica com a mais recente.
--- `bruto` guarda o texto original de cada coluna do CSV, para reprocessar sem baixar de novo.
+-- macro_lives do Partner Center (Análise de LIVE › Exportar dados de LIVE): base acumulada, UMA linha por live.
+-- Nunca apaga: live nova entra; live dos últimos N dias é atualizada pelo export mais novo; live antiga fica como está.
+-- Cada export é carregado em macro_lives_entrada (substituída a cada vez) e entra na base por MERGE (bigquery.js).
+-- `bruto` guarda o texto original de cada coluna do CSV. Os CSVs originais ficam em exportacoes/.
 -- Liga com as tabelas do LIVE Dashboard por room_id ("ID da transmissão ao vivo").
 CREATE TABLE IF NOT EXISTS `${DATASET}.macro_lives` (
-  export_data DATE, exportado_em TIMESTAMP, arquivo STRING, sha256 STRING,
   room_id STRING, creator_usuario STRING, creator_nome STRING, titulo STRING,
   data DATE, inicio_local STRING, fim_local STRING, inicio_ts TIMESTAMP, fim_ts TIMESTAMP, duracao_s INT64,
   gmv_atribuido NUMERIC, gmv_direto NUMERIC, itens_atribuidos INT64, itens_criador INT64, espectadores INT64,
   gpm_exibicao NUMERIC, taxa_visitantes FLOAT64, pedidos_pagos INT64, clientes INT64, visualizacoes INT64,
   comentarios INT64, compartilhamentos INT64, curtidas INT64, preco_medio NUMERIC, ctor FLOAT64,
   duracao_media_s INT64, novos_seguidores INT64, produtos INT64, impressoes_produto INT64, cliques_produto INT64, ctr FLOAT64,
-  extras JSON, bruto JSON
-) PARTITION BY export_data CLUSTER BY creator_usuario, room_id;
+  extras JSON, bruto JSON,
+  arquivo STRING, atualizado_em TIMESTAMP, primeira_captura_em TIMESTAMP
+) PARTITION BY data CLUSTER BY creator_usuario, room_id;
 
-CREATE OR REPLACE VIEW `${DATASET}.vw_macro_lives` AS
-SELECT * EXCEPT (rn) FROM (
-  SELECT *, ROW_NUMBER() OVER (PARTITION BY room_id ORDER BY exportado_em DESC) AS rn
-  FROM `${DATASET}.macro_lives`
-) WHERE rn = 1;
+CREATE TABLE IF NOT EXISTS `${DATASET}.macro_lives_entrada` LIKE `${DATASET}.macro_lives`;
 
 -- Coleta mais recente de cada live.
 CREATE OR REPLACE VIEW `${DATASET}.vw_ultima_coleta` AS

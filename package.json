@@ -7,6 +7,7 @@
   "scripts": {
     "login": "node src/index.js login",
     "exportar": "node src/index.js exportar",
+    "reconstruir-base": "node src/index.js reconstruir-base",
     "coletar": "node src/index.js coletar",
     "criar-tabelas": "node src/index.js criar-tabelas",
     "test": "node --test test/*.test.js"

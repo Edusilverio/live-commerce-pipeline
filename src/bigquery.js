@@ -33,14 +33,14 @@ async function livesEstaveis(cfg, roomIds) {
 }
 
 // Load job (gratuito) em vez de streaming insert; um arquivo NDJSON por tabela.
-async function carregar(cfg, porTabela) {
+async function carregar(cfg, porTabela, { writeDisposition = 'WRITE_APPEND' } = {}) {
   const bq = cliente(cfg), resumo = {};
   for (const [tabela, linhas] of Object.entries(porTabela)) {
     if (!linhas.length) continue;
     const arq = path.join(os.tmpdir(), `coletor-${tabela}-${process.pid}-${Date.now()}.ndjson`);
     fs.writeFileSync(arq, linhas.map((l) => JSON.stringify(l)).join('\n') + '\n');
     try {
-      await bq.dataset(cfg.dataset).table(tabela).load(arq, { sourceFormat: 'NEWLINE_DELIMITED_JSON', writeDisposition: 'WRITE_APPEND' });
+      await bq.dataset(cfg.dataset).table(tabela).load(arq, { sourceFormat: 'NEWLINE_DELIMITED_JSON', writeDisposition });
       resumo[tabela] = linhas.length;
     } finally {
       fs.rmSync(arq, { force: true });
@@ -49,15 +49,25 @@ async function carregar(cfg, porTabela) {
   return resumo;
 }
 
-// Uma exportação da macro_lives -> tabela macro_lives. Se o mesmo arquivo (sha256) já foi carregado, não carrega de novo.
-async function carregarMacroLives(cfg, item, lives) {
-  const [ja] = await cliente(cfg).query({
-    query: `SELECT COUNT(*) AS n FROM \`${cfg.projeto}.${cfg.dataset}.macro_lives\` WHERE sha256 = @sha`,
-    params: { sha: item.sha256 },
+// Uma exportação -> base macro_lives, com a mesma regra de base_macro.js:
+// carrega o export inteiro em macro_lives_entrada (substitui) e faz MERGE na base. Rodar duas vezes o mesmo arquivo não duplica nada.
+async function carregarMacroLives(cfg, item, lives, dias = 7) {
+  const bq = cliente(cfg), ds = `${cfg.projeto}.${cfg.dataset}`;
+  const meta = { arquivo: item.arquivo, atualizado_em: item.exportado_em, primeira_captura_em: item.exportado_em };
+  await carregar(cfg, { macro_lives_entrada: lives.map((l) => ({ ...l, ...meta })) }, { writeDisposition: 'WRITE_TRUNCATE' });
+  const [md] = await bq.dataset(cfg.dataset).table('macro_lives').getMetadata();
+  const set = md.schema.fields.map((f) => f.name).filter((c) => c !== 'room_id' && c !== 'primeira_captura_em').map((c) => `${c} = E.${c}`).join(', ');
+  const [job] = await bq.createQueryJob({
+    query: `MERGE \`${ds}.macro_lives\` B USING \`${ds}.macro_lives_entrada\` E ON B.room_id = E.room_id
+            WHEN NOT MATCHED THEN INSERT ROW
+            WHEN MATCHED AND E.data >= DATE_SUB(DATE(@export_data), INTERVAL @dias DAY) AND E.atualizado_em > B.atualizado_em
+              THEN UPDATE SET ${set}`,
+    params: { export_data: item.data, dias },
   });
-  if (ja[0].n > 0) return { macro_lives: 0, ja_carregado: true };
-  const meta = { export_data: item.data, exportado_em: item.exportado_em, arquivo: item.arquivo, sha256: item.sha256 };
-  return carregar(cfg, { macro_lives: lives.map((l) => ({ ...meta, ...l })) });
+  await job.getQueryResults();
+  const [jmd] = await job.getMetadata();
+  const st = (jmd.statistics.query || {}).dmlStats || {};
+  return { novas: Number(st.insertedRowCount || 0), atualizadas: Number(st.updatedRowCount || 0) };
 }
 
 module.exports = { TABELAS, criarTabelas, livesEstaveis, carregar, carregarMacroLives };
