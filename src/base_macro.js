@@ -1,8 +1,8 @@
 // Base acumulada da macro_lives: uma linha por live (room_id), que nunca é apagada.
 // Regra de cada exportação nova:
 //   - live que a base não tem            -> entra
-//   - live recente (até `dias` antes da data do export) e export mais novo que o da base -> atualiza
-//     (o TikTok ainda está assentando os números)
+//   - live recente (até `dias` antes da data do export; padrão 2 = D-2) e export mais novo que o da base -> atualiza
+//     (o GMV atribuído soma compras feitas depois da live e leva ~24 h para assentar)
 //   - live antiga                        -> fica como está, mesmo que o export venha sem ela ou incompleto
 // Antes do BigQuery, a base fica em dados/macro_lives/base.ndjson; no BigQuery a mesma regra é um MERGE (bigquery.js).
 const fs = require('fs');
@@ -10,7 +10,7 @@ const path = require('path');
 
 // Colunas de controle de cada linha da base.
 // primeira_captura_em: quando a live entrou na base; atualizado_em: quando foi exportado o arquivo de onde vêm os números.
-function consolidar(base, lives, meta, dias = 7) {
+function consolidar(base, lives, meta, dias = 2) {
   const limite = new Date(new Date(meta.export_data + 'T00:00:00Z').getTime() - dias * 86400000).toISOString().slice(0, 10);
   const r = { novas: 0, atualizadas: 0, mantidas: 0 };
   for (const l of lives) {

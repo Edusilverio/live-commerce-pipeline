@@ -20,14 +20,14 @@ async function criarTabelas(cfg) {
   await bq.query({ query: views });
 }
 
-// Lives que já têm uma coleta feita depois de N dias do início: os números já assentaram, não precisa coletar de novo.
+// Lives que já têm uma coleta feita N horas (padrão 24) depois do início: o GMV atribuído já assentou, não precisa coletar de novo.
 async function livesEstaveis(cfg, roomIds) {
   if (!roomIds.length) return new Set();
   const [linhas] = await cliente(cfg).query({
     query: `SELECT DISTINCT room_id FROM \`${cfg.projeto}.${cfg.dataset}.lives\`
             WHERE room_id IN UNNEST(@ids) AND inicio_ts IS NOT NULL
-              AND coletado_em >= TIMESTAMP_ADD(inicio_ts, INTERVAL @dias DAY)`,
-    params: { ids: roomIds, dias: cfg.dias_para_estabilizar ?? 3 },
+              AND coletado_em >= TIMESTAMP_ADD(inicio_ts, INTERVAL @horas HOUR)`,
+    params: { ids: roomIds, horas: cfg.horas_para_estabilizar ?? 24 },
   });
   return new Set(linhas.map((l) => l.room_id));
 }
@@ -51,7 +51,7 @@ async function carregar(cfg, porTabela, { writeDisposition = 'WRITE_APPEND' } = 
 
 // Uma exportação -> base macro_lives, com a mesma regra de base_macro.js:
 // carrega o export inteiro em macro_lives_entrada (substitui) e faz MERGE na base. Rodar duas vezes o mesmo arquivo não duplica nada.
-async function carregarMacroLives(cfg, item, lives, dias = 7) {
+async function carregarMacroLives(cfg, item, lives, dias = 2) {
   const bq = cliente(cfg), ds = `${cfg.projeto}.${cfg.dataset}`;
   const meta = { arquivo: item.arquivo, atualizado_em: item.exportado_em, primeira_captura_em: item.exportado_em };
   await carregar(cfg, { macro_lives_entrada: lives.map((l) => ({ ...l, ...meta })) }, { writeDisposition: 'WRITE_TRUNCATE' });
