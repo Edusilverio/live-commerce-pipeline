@@ -1,0 +1,8 @@
+node_modules/
+config.json
+perfis/
+descoberta*.json
+*.log
+Arquivos teste/
+exportacoes/
+dados/
