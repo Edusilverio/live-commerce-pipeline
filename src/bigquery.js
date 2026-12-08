@@ -51,7 +51,7 @@ async function carregar(cfg, porTabela, { writeDisposition = 'WRITE_APPEND' } = 
 
 // Uma exportação -> base macro_lives, com a mesma regra de base_macro.js:
 // carrega o export inteiro em macro_lives_entrada (substitui) e faz MERGE na base. Rodar duas vezes o mesmo arquivo não duplica nada.
-async function carregarMacroLives(cfg, item, lives, dias = 2) {
+async function carregarMacroLives(cfg, item, lives, dias = 7) {
   const bq = cliente(cfg), ds = `${cfg.projeto}.${cfg.dataset}`;
   const meta = { arquivo: item.arquivo, atualizado_em: item.exportado_em, primeira_captura_em: item.exportado_em };
   await carregar(cfg, { macro_lives_entrada: lives.map((l) => ({ ...l, ...meta })) }, { writeDisposition: 'WRITE_TRUNCATE' });

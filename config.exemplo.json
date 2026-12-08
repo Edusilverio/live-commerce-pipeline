@@ -7,7 +7,7 @@
   "headless": false,
   "pasta_exportacoes": "exportacoes",
   "pasta_dados": "dados",
-  "macro_dias_atualizar": 2,
+  "macro_dias_atualizar": 7,
   "partner_center": {
     "url": "https://partner.tiktokshop.com/compass/seller-service/live?live_tab=all_lives",
     "perfil_dir": "perfis/partner-center",
