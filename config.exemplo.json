@@ -1,7 +1,7 @@
 {
   "projeto": "seu-projeto-gcp",
   "dataset": "tiktok_lives",
-  "local": "US",
+  "local": "southamerica-east1",
   "bigquery": false,
   "chrome_path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   "headless": false,
