@@ -94,6 +94,41 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.macro_lives` (
 
 CREATE TABLE IF NOT EXISTS `${DATASET}.macro_lives_entrada` LIKE `${DATASET}.macro_lives`;
 
+-- Análise da loja › Seus vendedores › Exportar: uma linha por loja e por período exportado, todo export acrescentado.
+-- Export de um dia (periodo_inicio = periodo_fim) alimenta vw_shop_diario; export de vários dias serve para conferência.
+-- Taxas em fração. loja_id vem da tela (o export só traz o nome). `bruto` guarda o texto original de cada coluna.
+CREATE TABLE IF NOT EXISTS `${DATASET}.shop_lojas` (
+  data DATE, periodo_inicio DATE, periodo_fim DATE, loja_id STRING, loja_nome STRING,
+  gmv NUMERIC, itens_vendidos INT64, gmv_live NUMERIC, gmv_video NUMERIC, gmv_cartao NUMERIC, gmv_afiliados NUMERIC,
+  media_clientes INT64, reembolsos NUMERIC, impressoes INT64, media_visitantes INT64, taxa_conversao FLOAT64,
+  extras JSON, bruto JSON, arquivo STRING, exportado_em TIMESTAMP
+) PARTITION BY data CLUSTER BY loja_nome;
+
+-- Uma linha por loja e dia, do export mais recente daquele dia. GMV Real = GMV − GMV de afiliados (regra do comercial).
+CREATE OR REPLACE VIEW `${DATASET}.vw_shop_diario` AS
+SELECT * EXCEPT (rn), gmv - IFNULL(gmv_afiliados, 0) AS gmv_real
+FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY data, loja_nome ORDER BY exportado_em DESC) AS rn
+  FROM `${DATASET}.shop_lojas` WHERE periodo_inicio = periodo_fim
+) WHERE rn = 1;
+
+-- Conferência: soma dos dias × export do período (o mais recente de cada período e loja). Diferença ≠ 0 = investigar.
+CREATE OR REPLACE VIEW `${DATASET}.vw_shop_conferencia` AS
+WITH periodo AS (
+  SELECT * FROM (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY periodo_inicio, periodo_fim, loja_nome ORDER BY exportado_em DESC) AS rn
+    FROM `${DATASET}.shop_lojas` WHERE periodo_fim > periodo_inicio
+  ) WHERE rn = 1
+)
+SELECT p.periodo_inicio, p.periodo_fim, p.loja_nome, p.exportado_em AS periodo_exportado_em,
+  COUNT(d.data) AS dias_carregados, DATE_DIFF(p.periodo_fim, p.periodo_inicio, DAY) + 1 AS dias_periodo,
+  p.gmv AS gmv_periodo, SUM(d.gmv) AS gmv_soma_dias, SUM(d.gmv) - p.gmv AS dif_gmv,
+  p.gmv_afiliados AS afiliados_periodo, SUM(d.gmv_afiliados) AS afiliados_soma_dias, SUM(d.gmv_afiliados) - p.gmv_afiliados AS dif_afiliados,
+  p.itens_vendidos AS itens_periodo, SUM(d.itens_vendidos) AS itens_soma_dias, SUM(d.itens_vendidos) - p.itens_vendidos AS dif_itens
+FROM periodo p
+LEFT JOIN `${DATASET}.vw_shop_diario` d ON d.loja_nome = p.loja_nome AND d.data BETWEEN p.periodo_inicio AND p.periodo_fim
+GROUP BY 1, 2, 3, 4, 6, 7, 10, 13;
+
 -- Coleta mais recente de cada live.
 CREATE OR REPLACE VIEW `${DATASET}.vw_ultima_coleta` AS
 SELECT room_id, ARRAY_AGG(coleta_id ORDER BY coletado_em DESC LIMIT 1)[OFFSET(0)] AS coleta_id

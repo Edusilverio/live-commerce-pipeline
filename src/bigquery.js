@@ -78,4 +78,4 @@ async function carregarMacroLives(cfg, item, lives, dias = 7) {
   return { novas: Number(st.insertedRowCount || 0), atualizadas: Number(st.updatedRowCount || 0) };
 }
 
-module.exports = { TABELAS, criarTabelas, livesEstaveis, carregar, carregarMacroLives };
+module.exports = { TABELAS, cliente, criarTabelas, livesEstaveis, carregar, carregarMacroLives };
