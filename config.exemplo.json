@@ -3,6 +3,7 @@
   "dataset": "tiktok_lives",
   "local": "southamerica-east1",
   "bigquery": false,
+  "credenciais": "%USERPROFILE%/.credenciais/coletor-live-bq.json",
   "chrome_path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   "headless": false,
   "pasta_exportacoes": "exportacoes",

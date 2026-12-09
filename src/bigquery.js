@@ -5,8 +5,16 @@ const { BigQuery } = require('@google-cloud/bigquery');
 
 const TABELAS = ['lives', 'live_produtos', 'live_fixacoes', 'live_trafego', 'live_publico', 'live_seguidores', 'live_curva', 'live_acoes', 'live_videos', 'live_diagnostico', 'live_comentarios', 'raw_respostas'];
 
+// Credencial: com "credenciais" no config (chave JSON da conta de serviço, guardada FORA do projeto), usa a conta de serviço,
+// que não expira. Sem ela, usa o login pessoal (gcloud auth application-default login), que o Workspace faz expirar.
 function cliente(cfg) {
-  return new BigQuery({ projectId: cfg.projeto, location: cfg.local || 'US' });
+  const opcoes = { projectId: cfg.projeto, location: cfg.local || 'US' };
+  if (cfg.credenciais) {
+    const arq = cfg.credenciais.replace(/^%USERPROFILE%|^~/, require('os').homedir());
+    if (!fs.existsSync(arq)) throw new Error(`não achei a chave da conta de serviço em ${arq} (campo "credenciais" do config.json)`);
+    opcoes.keyFilename = arq;
+  }
+  return new BigQuery(opcoes);
 }
 
 async function criarTabelas(cfg) {
