@@ -10,6 +10,7 @@
     "reconstruir-base": "node src/index.js reconstruir-base",
     "coletar": "node src/index.js coletar",
     "shop": "node src/index.js shop",
+    "videos": "node src/index.js videos",
     "criar-tabelas": "node src/index.js criar-tabelas",
     "test": "node --test test/*.test.js"
   },

@@ -129,6 +129,49 @@ FROM periodo p
 LEFT JOIN `${DATASET}.vw_shop_diario` d ON d.loja_nome = p.loja_nome AND d.data BETWEEN p.periodo_inicio AND p.periodo_fim
 GROUP BY 1, 2, 3, 4, 6, 7, 10, 13;
 
+-- Análise de vídeo › Lista de vídeos › "Exportar todos os dados de vídeo": uma linha por vídeo e por período exportado,
+-- todo export acrescentado. Métricas DO PERÍODO (não acumuladas). Export de um dia alimenta vw_video_diario; export de
+-- vários dias serve para conferência. video_id = ID numérico do TikTok (do link); chave = video_id, ou o ID interno, ou
+-- um hash (vídeo apagado vem sem link e sem ID). Taxas em fração. `bruto` guarda o texto original de cada coluna.
+CREATE TABLE IF NOT EXISTS `${DATASET}.video_desempenho` (
+  data DATE, periodo_inicio DATE, periodo_fim DATE, chave STRING, video_id STRING, video_vid STRING,
+  creator_usuario STRING, creator_nome STRING, link STRING, titulo STRING, publicado_em DATE, duracao_s INT64,
+  gmv_atribuido NUMERIC, itens_atribuidos INT64, gpm NUMERIC, visualizacoes INT64, taxa_exibicao FLOAT64, produto_id STRING,
+  curtidas INT64, comentarios INT64, compartilhamentos INT64, ctr FLOAT64, ctor FLOAT64,
+  extras JSON, bruto JSON, arquivo STRING, exportado_em TIMESTAMP
+) PARTITION BY data CLUSTER BY creator_usuario, chave;
+
+-- Uma linha por vídeo e dia, do export mais recente daquele dia.
+CREATE OR REPLACE VIEW `${DATASET}.vw_video_diario` AS
+SELECT * EXCEPT (rn) FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY data, chave ORDER BY exportado_em DESC) AS rn
+  FROM `${DATASET}.video_desempenho` WHERE periodo_inicio = periodo_fim
+) WHERE rn = 1;
+
+-- Conferência por criador: soma dos dias × export do período (o mais recente de cada período). Diferença ≠ 0 = investigar.
+CREATE OR REPLACE VIEW `${DATASET}.vw_video_conferencia` AS
+WITH ultimo AS (
+  SELECT periodo_inicio, periodo_fim, MAX(exportado_em) AS exportado_em
+  FROM `${DATASET}.video_desempenho` WHERE periodo_fim > periodo_inicio GROUP BY 1, 2
+), periodo AS (
+  SELECT v.periodo_inicio, v.periodo_fim, v.exportado_em, v.creator_usuario,
+    SUM(v.gmv_atribuido) AS gmv, SUM(v.itens_atribuidos) AS itens, SUM(v.visualizacoes) AS visualizacoes, COUNT(*) AS videos
+  FROM `${DATASET}.video_desempenho` v JOIN ultimo u USING (periodo_inicio, periodo_fim, exportado_em)
+  GROUP BY 1, 2, 3, 4
+), dias AS (
+  SELECT p.periodo_inicio, p.periodo_fim, d.creator_usuario, COUNT(DISTINCT d.data) AS dias_com_dados,
+    SUM(d.gmv_atribuido) AS gmv, SUM(d.itens_atribuidos) AS itens, SUM(d.visualizacoes) AS visualizacoes
+  FROM (SELECT DISTINCT periodo_inicio, periodo_fim FROM periodo) p
+  JOIN `${DATASET}.vw_video_diario` d ON d.data BETWEEN p.periodo_inicio AND p.periodo_fim
+  GROUP BY 1, 2, 3
+)
+SELECT p.periodo_inicio, p.periodo_fim, p.creator_usuario, p.exportado_em AS periodo_exportado_em, p.videos,
+  d.dias_com_dados, DATE_DIFF(p.periodo_fim, p.periodo_inicio, DAY) + 1 AS dias_periodo,
+  p.gmv AS gmv_periodo, d.gmv AS gmv_soma_dias, IFNULL(d.gmv, 0) - p.gmv AS dif_gmv,
+  p.itens AS itens_periodo, d.itens AS itens_soma_dias, IFNULL(d.itens, 0) - p.itens AS dif_itens,
+  p.visualizacoes AS views_periodo, d.visualizacoes AS views_soma_dias, IFNULL(d.visualizacoes, 0) - p.visualizacoes AS dif_views
+FROM periodo p LEFT JOIN dias d USING (periodo_inicio, periodo_fim, creator_usuario);
+
 -- Coleta mais recente de cada live.
 CREATE OR REPLACE VIEW `${DATASET}.vw_ultima_coleta` AS
 SELECT room_id, ARRAY_AGG(coleta_id ORDER BY coletado_em DESC LIMIT 1)[OFFSET(0)] AS coleta_id
