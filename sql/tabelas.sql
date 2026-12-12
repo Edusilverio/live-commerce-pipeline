@@ -172,6 +172,55 @@ SELECT p.periodo_inicio, p.periodo_fim, p.creator_usuario, p.exportado_em AS per
   p.visualizacoes AS views_periodo, d.visualizacoes AS views_soma_dias, IFNULL(d.visualizacoes, 0) - p.visualizacoes AS dif_views
 FROM periodo p LEFT JOIN dias d USING (periodo_inicio, periodo_fim, creator_usuario);
 
+-- Análise de produto › "Exportar todos os dados de produtos dos criadores": uma linha por CRIADOR × PRODUTO e por período
+-- exportado, todo export acrescentado. Métricas DO PERÍODO. Export de um dia alimenta vw_produto_diario; export de
+-- vários dias serve para conferência. chave = creator_usuario|produto_id. Taxas (ctr, ctor) em fração.
+-- atribuido_* = compras depois de clicar (inclui mais tarde); direto_* / pedidos_sku_* = compra direta no link.
+CREATE TABLE IF NOT EXISTS `${DATASET}.produto_desempenho` (
+  data DATE, periodo_inicio DATE, periodo_fim DATE, chave STRING,
+  creator_usuario STRING, creator_nome STRING, produto_id STRING, produto_nome STRING, loja_nome STRING,
+  categoria_1 STRING, categoria_2 STRING,
+  gmv_atribuido NUMERIC, gmv_atribuido_live NUMERIC, gmv_atribuido_video NUMERIC, gmv_atribuido_cartao NUMERIC,
+  gmv_direto NUMERIC, gmv_direto_live NUMERIC, gmv_direto_video NUMERIC, gmv_direto_cartao NUMERIC, gmv_reembolso_direto NUMERIC,
+  pedidos_atribuidos INT64, pedidos_atribuidos_live INT64, pedidos_atribuidos_video INT64, pedidos_atribuidos_cartao INT64,
+  pedidos_sku_criador INT64, pedidos_sku_live INT64, pedidos_sku_video INT64, pedidos_sku_cartao INT64,
+  itens_atribuidos INT64, itens_atribuidos_live INT64, itens_atribuidos_video INT64, itens_atribuidos_cartao INT64,
+  itens_criador INT64, itens_criador_live INT64, itens_criador_video INT64, itens_cartao INT64, itens_reembolsados INT64,
+  visualizacoes INT64, cliques INT64, ctr FLOAT64, ctor FLOAT64,
+  extras JSON, bruto JSON, arquivo STRING, exportado_em TIMESTAMP
+) PARTITION BY data CLUSTER BY creator_usuario, produto_id;
+
+-- Uma linha por criador × produto e dia, do export mais recente daquele dia.
+CREATE OR REPLACE VIEW `${DATASET}.vw_produto_diario` AS
+SELECT * EXCEPT (rn) FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY data, chave ORDER BY exportado_em DESC) AS rn
+  FROM `${DATASET}.produto_desempenho` WHERE periodo_inicio = periodo_fim
+) WHERE rn = 1;
+
+-- Conferência por criador: soma dos dias × export do período (o mais recente de cada período). Diferença ≠ 0 = investigar.
+CREATE OR REPLACE VIEW `${DATASET}.vw_produto_conferencia` AS
+WITH ultimo AS (
+  SELECT periodo_inicio, periodo_fim, MAX(exportado_em) AS exportado_em
+  FROM `${DATASET}.produto_desempenho` WHERE periodo_fim > periodo_inicio GROUP BY 1, 2
+), periodo AS (
+  SELECT v.periodo_inicio, v.periodo_fim, v.exportado_em, v.creator_usuario,
+    SUM(v.gmv_atribuido) AS gmv, SUM(v.itens_atribuidos) AS itens, SUM(v.visualizacoes) AS visualizacoes, COUNT(*) AS linhas
+  FROM `${DATASET}.produto_desempenho` v JOIN ultimo u USING (periodo_inicio, periodo_fim, exportado_em)
+  GROUP BY 1, 2, 3, 4
+), dias AS (
+  SELECT p.periodo_inicio, p.periodo_fim, d.creator_usuario, COUNT(DISTINCT d.data) AS dias_com_dados,
+    SUM(d.gmv_atribuido) AS gmv, SUM(d.itens_atribuidos) AS itens, SUM(d.visualizacoes) AS visualizacoes
+  FROM (SELECT DISTINCT periodo_inicio, periodo_fim FROM periodo) p
+  JOIN `${DATASET}.vw_produto_diario` d ON d.data BETWEEN p.periodo_inicio AND p.periodo_fim
+  GROUP BY 1, 2, 3
+)
+SELECT p.periodo_inicio, p.periodo_fim, p.creator_usuario, p.exportado_em AS periodo_exportado_em, p.linhas,
+  d.dias_com_dados, DATE_DIFF(p.periodo_fim, p.periodo_inicio, DAY) + 1 AS dias_periodo,
+  p.gmv AS gmv_periodo, d.gmv AS gmv_soma_dias, IFNULL(d.gmv, 0) - p.gmv AS dif_gmv,
+  p.itens AS itens_periodo, d.itens AS itens_soma_dias, IFNULL(d.itens, 0) - p.itens AS dif_itens,
+  p.visualizacoes AS views_periodo, d.visualizacoes AS views_soma_dias, IFNULL(d.visualizacoes, 0) - p.visualizacoes AS dif_views
+FROM periodo p LEFT JOIN dias d USING (periodo_inicio, periodo_fim, creator_usuario);
+
 -- Coleta mais recente de cada live.
 CREATE OR REPLACE VIEW `${DATASET}.vw_ultima_coleta` AS
 SELECT room_id, ARRAY_AGG(coleta_id ORDER BY coletado_em DESC LIMIT 1)[OFFSET(0)] AS coleta_id
