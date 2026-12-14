@@ -13,7 +13,8 @@
     "videos": "node src/index.js videos",
     "criar-tabelas": "node src/index.js criar-tabelas",
     "test": "node --test test/*.test.js",
-    "produtos": "node src/index.js produtos"
+    "produtos": "node src/index.js produtos",
+    "sondar": "node src/index.js sondar"
   },
   "dependencies": {
     "@google-cloud/bigquery": "^7.9.0",
