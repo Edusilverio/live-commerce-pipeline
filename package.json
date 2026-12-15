@@ -16,7 +16,9 @@
     "produtos": "node src/index.js produtos",
     "relatorio": "node src/index.js relatorio",
     "servicos": "node src/index.js servicos",
-    "sondar": "node src/index.js sondar"
+    "sondar": "node src/index.js sondar",
+    "seller": "node src/index.js seller",
+    "login-seller": "node src/index.js login-seller"
   },
   "dependencies": {
     "@google-cloud/bigquery": "^7.9.0",

@@ -266,6 +266,60 @@ SELECT data, r.lojas AS lojas_relatorio, s.lojas AS lojas_shop, r.gmv AS gmv_rel
   r.gmv_live - s.gmv_live AS dif_gmv_live, r.itens - s.itens AS dif_itens, r.gmv_criadores - s.gmv_afiliados AS dif_gmv_afiliados
 FROM r LEFT JOIN s USING (data);
 
+-- Seller Center › Análise de produtos (src/seller_produtos.js), desde 15/12/2026: lojas acessadas pelo Seller Center (hoje só a
+-- Suave Care). Uma linha por produto e export; métricas do grupo Tudo sem prefixo e por origem com prefixo (live_vend_,
+-- video_vend_, afil_, cartao_). Colunas geradas da lista do leitor (node src/seller_produtos.js --ddl).
+CREATE TABLE IF NOT EXISTS `${DATASET}.seller_produtos` (
+  data DATE, periodo_inicio DATE, periodo_fim DATE, loja_id STRING, loja_nome STRING, produto_id STRING, produto_nome STRING, faixa_gmv STRING,
+  gmv NUMERIC, gmv_atrib_live_vend NUMERIC, gmv_live_vend NUMERIC, gmv_ind_live_vend NUMERIC, gmv_atrib_video_vend NUMERIC, gmv_video_vend NUMERIC,
+  gmv_ind_video_vend NUMERIC, gmv_atrib_criador NUMERIC, gmv_atrib_live_criador NUMERIC, gmv_live_afil NUMERIC, gmv_ind_live_criador NUMERIC, gmv_atrib_video_afil NUMERIC,
+  gmv_video_afil NUMERIC, gmv_ind_video_criador NUMERIC, gmv_cartao_vend NUMERIC, pedidos INT64, pedidos_sku INT64, itens INT64,
+  clientes INT64, ticket_medio NUMERIC, impressoes INT64, cliques INT64, ctr FLOAT64, carrinho INT64,
+  taxa_carrinho FLOAT64, ctor FLOAT64, impressoes_unicas INT64, cliques_unicos INT64, ctr_unica FLOAT64, usuarios_carrinho INT64,
+  taxa_carrinho_unica FLOAT64, ctor_unica FLOAT64, gmv_com_impostos NUMERIC, imposto NUMERIC, gmv_cofinanciamento NUMERIC, frete NUMERIC,
+  reembolsos NUMERIC, itens_reembolsados INT64, clientes_reembolso INT64, loja_impressoes INT64, loja_cliques INT64, loja_cliques_unicos INT64,
+  loja_clientes INT64, loja_ctr FLOAT64, loja_ctor FLOAT64, loja_gmv NUMERIC, loja_itens INT64, live_vend_gmv_atrib NUMERIC,
+  live_vend_gmv NUMERIC, live_vend_gmv_ind NUMERIC, live_vend_pedidos_atrib INT64, live_vend_pedidos_sku_atrib INT64, live_vend_pedidos_sku INT64, live_vend_pedidos_sku_ind INT64,
+  live_vend_itens_atrib INT64, live_vend_itens INT64, live_vend_itens_ind INT64, live_vend_clientes INT64, live_vend_ticket_medio_atrib NUMERIC, live_vend_novas_lives INT64,
+  live_vend_impressoes INT64, live_vend_cliques INT64, live_vend_ctr FLOAT64, live_vend_carrinho INT64, live_vend_taxa_carrinho FLOAT64, live_vend_ctor FLOAT64,
+  live_vend_impressoes_unicas INT64, live_vend_cliques_unicos INT64, live_vend_ctr_unica FLOAT64, live_vend_usuarios_carrinho INT64, live_vend_taxa_carrinho_unica FLOAT64, live_vend_ctor_unica FLOAT64,
+  video_vend_gmv_atrib NUMERIC, video_vend_gmv NUMERIC, video_vend_gmv_ind NUMERIC, video_vend_pedidos_atrib INT64, video_vend_pedidos_sku_atrib INT64, video_vend_pedidos_sku INT64,
+  video_vend_pedidos_sku_ind INT64, video_vend_itens_atrib INT64, video_vend_itens INT64, video_vend_itens_ind INT64, video_vend_clientes INT64, video_vend_ticket_medio_atrib NUMERIC,
+  video_vend_novos_videos INT64, video_vend_impressoes INT64, video_vend_cliques INT64, video_vend_ctr FLOAT64, video_vend_carrinho INT64, video_vend_taxa_carrinho FLOAT64,
+  video_vend_ctor FLOAT64, video_vend_impressoes_unicas INT64, video_vend_cliques_unicos INT64, video_vend_ctr_unica FLOAT64, video_vend_usuarios_carrinho INT64, video_vend_taxa_carrinho_unica FLOAT64,
+  video_vend_ctor_unica FLOAT64, afil_gmv_atrib NUMERIC, afil_gmv_atrib_live NUMERIC, afil_gmv_live_afil NUMERIC, afil_gmv_ind_live_criador NUMERIC, afil_gmv_atrib_video NUMERIC,
+  afil_gmv_video_afil NUMERIC, afil_gmv_ind_video_criador NUMERIC, afil_pedidos_atrib INT64, afil_pedidos_sku_atrib INT64, afil_itens_atrib INT64, afil_clientes INT64,
+  afil_ticket_medio_atrib NUMERIC, afil_criadores_media_dia FLOAT64, afil_novas_lives INT64, afil_novos_videos INT64, afil_impressoes INT64, afil_cliques INT64,
+  afil_ctr FLOAT64, afil_carrinho INT64, afil_taxa_carrinho FLOAT64, afil_ctor FLOAT64, afil_impressoes_unicas INT64, afil_cliques_unicos INT64,
+  afil_ctr_unica FLOAT64, afil_usuarios_carrinho INT64, afil_taxa_carrinho_unica FLOAT64, afil_ctor_unica FLOAT64, afil_impressoes_live INT64, afil_cliques_live INT64,
+  afil_ctr_live FLOAT64, afil_carrinho_live INT64, afil_taxa_carrinho_live FLOAT64, afil_ctor_live FLOAT64, afil_impressoes_unicas_live INT64, afil_cliques_unicos_live INT64,
+  afil_ctr_unica_live FLOAT64, afil_usuarios_carrinho_live INT64, afil_taxa_carrinho_unica_live FLOAT64, afil_ctor_unica_live FLOAT64, afil_impressoes_video INT64, afil_cliques_video INT64,
+  afil_ctr_video FLOAT64, afil_carrinho_video INT64, afil_taxa_carrinho_video FLOAT64, afil_ctor_video FLOAT64, afil_impressoes_unicas_video INT64, afil_cliques_unicos_video INT64,
+  afil_ctr_unica_video FLOAT64, afil_usuarios_carrinho_video INT64, afil_taxa_carrinho_unica_video FLOAT64, afil_ctor_unica_video FLOAT64, cartao_gmv_atrib NUMERIC, cartao_gmv NUMERIC,
+  cartao_gmv_ind NUMERIC, cartao_pedidos_atrib INT64, cartao_pedidos_sku_atrib INT64, cartao_pedidos_sku INT64, cartao_pedidos_sku_ind INT64, cartao_itens_atrib INT64,
+  cartao_itens INT64, cartao_itens_ind INT64, cartao_clientes INT64, cartao_ticket_medio_atrib NUMERIC, cartao_impressoes INT64, cartao_cliques INT64,
+  cartao_ctr FLOAT64, cartao_carrinho INT64, cartao_taxa_carrinho FLOAT64, cartao_ctor FLOAT64, cartao_impressoes_unicas INT64, cartao_cliques_unicos INT64,
+  cartao_ctr_unica FLOAT64, cartao_usuarios_carrinho INT64, cartao_taxa_carrinho_unica FLOAT64, cartao_ctor_unica FLOAT64,
+  extras JSON, arquivo STRING, exportado_em TIMESTAMP
+) PARTITION BY data CLUSTER BY loja_id, produto_id;
+
+-- Uma linha por loja × produto e dia, do export mais recente daquele dia.
+CREATE OR REPLACE VIEW `${DATASET}.vw_seller_produtos_diario` AS
+SELECT * EXCEPT (rn) FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY data, loja_id, produto_id ORDER BY exportado_em DESC) AS rn
+  FROM `${DATASET}.seller_produtos` WHERE periodo_inicio = periodo_fim
+) WHERE rn = 1;
+
+-- Conferência: soma dos produtos do dia × total da loja no Shop (Partner Center). Diferença ≠ 0 = investigar.
+CREATE OR REPLACE VIEW `${DATASET}.vw_seller_x_shop` AS
+WITH p AS (
+  SELECT data, loja_id, ANY_VALUE(loja_nome) AS loja_nome, COUNT(*) AS produtos, COUNTIF(gmv > 0) AS produtos_com_venda,
+    SUM(gmv) AS gmv, SUM(itens) AS itens
+  FROM `${DATASET}.vw_seller_produtos_diario` GROUP BY 1, 2
+)
+SELECT p.*, s.gmv AS gmv_shop, s.itens_vendidos AS itens_shop, p.gmv - s.gmv AS dif_gmv, p.itens - s.itens_vendidos AS dif_itens
+FROM p LEFT JOIN `${DATASET}.vw_shop_diario` s ON s.data = p.data AND s.loja_nome = p.loja_nome;
+
 -- Autorizações das lojas (Gerenciamento de vendedores › Gerenciar serviços, src/servicos.js): uma foto por dia de todas as
 -- ordens de serviço. aut_bussola = libera os dados da Bússola (o que alimenta as extrações).
 CREATE TABLE IF NOT EXISTS `${DATASET}.servicos_lojas` (
