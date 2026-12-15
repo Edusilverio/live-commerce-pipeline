@@ -221,6 +221,66 @@ SELECT p.periodo_inicio, p.periodo_fim, p.creator_usuario, p.exportado_em AS per
   p.visualizacoes AS views_periodo, d.visualizacoes AS views_soma_dias, IFNULL(d.visualizacoes, 0) - p.visualizacoes AS dif_views
 FROM periodo p LEFT JOIN dias d USING (periodo_inicio, periodo_fim, creator_usuario);
 
+-- Relatório personalizado do Partner Center, dimensão Shop (src/relatorio.js): uma linha por loja e export, todo export
+-- acrescentado. Export de um dia alimenta vw_relatorio_lojas_diario. Traz loja_id e loja_codigo direto.
+CREATE TABLE IF NOT EXISTS `${DATASET}.relatorio_lojas` (
+  data DATE, periodo_inicio DATE, periodo_fim DATE,
+  periodo STRING, loja_codigo STRING, loja_id STRING, loja_nome STRING,
+  live_pedidos_sku INT64, live_itens INT64, gmv_live NUMERIC, live_ctor_sku FLOAT64,
+  live_ctr FLOAT64, live_visualizacoes INT64, live_gpm_exibicao NUMERIC, live_duracao_media FLOAT64,
+  gmv_video NUMERIC, video_pedidos_sku INT64, video_media_clientes_dia FLOAT64, video_ctor_sku FLOAT64,
+  video_gpm NUMERIC, video_impressoes_produto INT64, video_cliques_produto INT64, video_ctr FLOAT64,
+  video_visualizacoes INT64, video_espectadores_produto FLOAT64, vitrine_itens INT64, vitrine_impressoes INT64,
+  vitrine_media_clientes_dia FLOAT64, gmv NUMERIC, pedidos INT64, clientes FLOAT64,
+  itens_vendidos INT64, ticket_medio NUMERIC, pedidos_sku INT64, gmv_cartao NUMERIC,
+  itens_cancelados_devolvidos INT64, gmv_com_cofinanciamento NUMERIC, reembolsos NUMERIC, pct_gmv_live_criador FLOAT64,
+  pct_gmv_live_vendedor FLOAT64, pct_gmv_video_criador FLOAT64, pct_gmv_video_vendedor FLOAT64, impressoes_unicas_produto FLOAT64,
+  impressoes_produto INT64, cliques_produto INT64, ticket_medio_sku NUMERIC, cliques_unicos FLOAT64,
+  afil_gmv_conteudo NUMERIC, afil_amostras_enviadas INT64, afil_frete_estimado NUMERIC, afil_conteudos_amostra INT64,
+  gmv_live_criador NUMERIC, gmv_video_afiliado NUMERIC, afil_gmv_colab_aberta NUMERIC, afil_gmv_colab_direcionada NUMERIC,
+  afil_gmv_colab_parceiro NUMERIC, gmv_criadores NUMERIC, itens_criadores INT64, afil_reembolsos NUMERIC,
+  afil_itens_reembolsados INT64, afil_ticket_medio NUMERIC, afil_ctor FLOAT64, afil_videos INT64,
+  afil_lives INT64, afil_media_produtos_colab_dia FLOAT64, afil_media_lives_com_venda_dia FLOAT64, afil_media_videos_com_venda_dia FLOAT64,
+  afil_ctr FLOAT64, afil_media_criadores_postaram_dia FLOAT64, afil_media_criadores_com_venda_dia FLOAT64, afil_media_produtos_vendidos_dia FLOAT64,
+  afil_media_clientes_dia FLOAT64, afil_criadores_em_colab INT64, afil_comissao_estimada NUMERIC, afil_taxa_fixa_estimada NUMERIC,
+  extras JSON, bruto JSON, arquivo STRING, exportado_em TIMESTAMP
+) PARTITION BY data CLUSTER BY loja_id;
+
+-- Uma linha por loja e dia, do export mais recente daquele dia.
+CREATE OR REPLACE VIEW `${DATASET}.vw_relatorio_lojas_diario` AS
+SELECT * EXCEPT (rn) FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY data, loja_id ORDER BY exportado_em DESC) AS rn
+  FROM `${DATASET}.relatorio_lojas` WHERE periodo_inicio = periodo_fim
+) WHERE rn = 1;
+
+-- Conferência por dia: Relatório personalizado × Análise da loja (GMV, GMV LIVE, itens; GMV de criadores × GMV de afiliados).
+CREATE OR REPLACE VIEW `${DATASET}.vw_relatorio_x_shop` AS
+WITH r AS (
+  SELECT data, COUNT(*) AS lojas, SUM(gmv) AS gmv, SUM(gmv_live) AS gmv_live, SUM(itens_vendidos) AS itens, SUM(gmv_criadores) AS gmv_criadores
+  FROM `${DATASET}.vw_relatorio_lojas_diario` GROUP BY 1
+), s AS (
+  SELECT data, COUNT(*) AS lojas, SUM(gmv) AS gmv, SUM(gmv_live) AS gmv_live, SUM(itens_vendidos) AS itens, SUM(gmv_afiliados) AS gmv_afiliados
+  FROM `${DATASET}.vw_shop_diario` GROUP BY 1
+)
+SELECT data, r.lojas AS lojas_relatorio, s.lojas AS lojas_shop, r.gmv AS gmv_relatorio, s.gmv AS gmv_shop, r.gmv - s.gmv AS dif_gmv,
+  r.gmv_live - s.gmv_live AS dif_gmv_live, r.itens - s.itens AS dif_itens, r.gmv_criadores - s.gmv_afiliados AS dif_gmv_afiliados
+FROM r LEFT JOIN s USING (data);
+
+-- Autorizações das lojas (Gerenciamento de vendedores › Gerenciar serviços, src/servicos.js): uma foto por dia de todas as
+-- ordens de serviço. aut_bussola = libera os dados da Bússola (o que alimenta as extrações).
+CREATE TABLE IF NOT EXISTS `${DATASET}.servicos_lojas` (
+  captura_dia DATE, capturado_em TIMESTAMP, loja_nome STRING, loja_id STRING, categoria STRING, status STRING,
+  autorizacao_id STRING, servico_nome STRING, inicio DATETIME, vence_em DATETIME, periodo_dias INT64, relatorio_servico STRING,
+  aut_compra BOOL, aut_conta BOOL, aut_ticket BOOL, aut_funcao BOOL, aut_bussola BOOL, dias_para_vencer INT64, bruto JSON
+) PARTITION BY captura_dia CLUSTER BY loja_nome;
+
+-- Foto mais recente, com os dias até vencer recalculados para hoje.
+CREATE OR REPLACE VIEW `${DATASET}.vw_servicos_atual` AS
+SELECT * EXCEPT (dias_para_vencer),
+  DATE_DIFF(DATE(vence_em), CURRENT_DATE('America/Sao_Paulo'), DAY) AS dias_para_vencer
+FROM `${DATASET}.servicos_lojas`
+WHERE captura_dia = (SELECT MAX(captura_dia) FROM `${DATASET}.servicos_lojas`);
+
 -- Coleta mais recente de cada live.
 CREATE OR REPLACE VIEW `${DATASET}.vw_ultima_coleta` AS
 SELECT room_id, ARRAY_AGG(coleta_id ORDER BY coletado_em DESC LIMIT 1)[OFFSET(0)] AS coleta_id

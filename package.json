@@ -14,6 +14,8 @@
     "criar-tabelas": "node src/index.js criar-tabelas",
     "test": "node --test test/*.test.js",
     "produtos": "node src/index.js produtos",
+    "relatorio": "node src/index.js relatorio",
+    "servicos": "node src/index.js servicos",
     "sondar": "node src/index.js sondar"
   },
   "dependencies": {
