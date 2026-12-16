@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const { lerCsv, _t: { moeda, inteiro, duracao } } = require('./macro_lives');
 const { percentual } = require('./shop_lojas')._t;
 const { carregar, cliente } = require('./bigquery');
+const { traduzirCabecalho } = require('./idioma');
 
 const COLUNAS = {
   'Nome do criador': ['creator_usuario', 'texto'],
@@ -44,9 +45,11 @@ function periodoDoNomeVideo(arquivo) {
 
 // Devolve { videos, avisos, cabecalho }. `meta` vai em toda linha (arquivo, exportado_em).
 function lerVideos(txt, arquivo, meta = {}) {
-  const [cab, , ...resto] = lerCsv(txt);
+  const avisosIdioma = [];
+  const [cabLido, , ...resto] = lerCsv(txt);
+  const cab = cabLido && traduzirCabecalho(cabLido, 'videos', avisosIdioma);
   if (!cab || !cab.includes('ID do vídeo')) throw new Error('o arquivo não tem a coluna "ID do vídeo": é mesmo o export de Análise de vídeo?');
-  const avisos = [];
+  const avisos = [...avisosIdioma];
   const faltam = Object.keys(COLUNAS).filter((c) => !cab.includes(c));
   const novas = cab.filter((c) => c && !COLUNAS[c]);
   if (faltam.length) avisos.push(`colunas que sumiram do export: ${faltam.join(', ')}`);

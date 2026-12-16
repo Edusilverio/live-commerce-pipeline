@@ -6,6 +6,7 @@
 const ExcelJS = require('exceljs');
 const path = require('path');
 const { _t: { moeda, inteiro } } = require('./macro_lives');
+const { traduzirCabecalho } = require('./idioma');
 
 // Cabeçalho do TikTok -> [coluna nossa, tipo]
 const COLUNAS = {
@@ -59,10 +60,12 @@ async function lerShopList(arquivo, meta = {}) {
     for (let i = 1; i <= ws.columnCount; i++) cel.push(texto(row.getCell(i)).trim());
     if (cel.some((c) => c !== '')) linhas.push(cel);
   });
-  const [cab, ...resto] = linhas;
+  const avisosIdioma = [];
+  const [cabLido, ...resto] = linhas;
+  const cab = cabLido && traduzirCabecalho(cabLido, 'shop', avisosIdioma);
   if (!cab || !cab.includes('Nome da loja')) throw new Error('o arquivo não tem a coluna "Nome da loja": é mesmo o export de Análise da loja?');
 
-  const avisos = [];
+  const avisos = [...avisosIdioma];
   const faltam = Object.keys(COLUNAS).filter((c) => !cab.includes(c));
   const novas = cab.filter((c) => c && !COLUNAS[c]);
   if (faltam.length) avisos.push(`colunas que sumiram do export: ${faltam.join(', ')}`);

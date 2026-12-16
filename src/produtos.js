@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { lerCsv, _t: { moeda, inteiro } } = require('./macro_lives');
 const { carregar, cliente } = require('./bigquery');
+const { traduzirCabecalho } = require('./idioma');
 
 const COLUNAS = {
   'Nome do criador': ['creator_usuario', 'texto'],
@@ -72,12 +73,14 @@ function periodoDoNomeProduto(arquivo) {
 
 // Devolve { produtos, avisos, cabecalho }. `meta` vai em toda linha (arquivo, exportado_em).
 function lerProdutos(txt, arquivo, meta = {}) {
-  const [cabOriginal, , ...resto] = lerCsv(txt.replace(/^﻿/, ''));
+  const avisosIdioma = [];
+  const [cabLido, , ...resto] = lerCsv(txt.replace(/^﻿/, ''));
+  const cabOriginal = cabLido && traduzirCabecalho(cabLido, 'produtos', avisosIdioma);
   if (!cabOriginal || !cabOriginal.some((c) => String(c).trim() === 'ID do produto') || !cabOriginal.some((c) => String(c).trim() === 'Nome do criador')) {
     throw new Error('o arquivo não tem as colunas "Nome do criador" e "ID do produto": é mesmo o export de Análise de produto?');
   }
   const cab = nomesCabecalho(cabOriginal);
-  const avisos = [];
+  const avisos = [...avisosIdioma];
   const faltam = Object.keys(COLUNAS).filter((c) => !cab.includes(c));
   const novas = cab.filter((c) => c && !COLUNAS[c]);
   if (faltam.length) avisos.push(`colunas que sumiram do export: ${faltam.join(', ')}`);
