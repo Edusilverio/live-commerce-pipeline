@@ -70,6 +70,30 @@ const texto = (c) => {
 };
 
 // Devolve { lojas, avisos, cabecalho }.
+// Os mesmos cabeçalhos com a tela em português (export de 14/12/2026, conferido em 16/12), na ordem da ORDEM.
+const NOMES_PT = [
+  "Data", "Código da loja", "ID da loja", "Nome da loja",
+  "Pedidos de SKU atribuídos à LIVE", "Itens vendidos atribuídos à LIVE", "GMV atribuído a LIVE", "(LIVE) CTOR (pedido de SKU)",
+  "CTR por LIVE", "Visualizações da LIVE", "(LIVE) GPM de exibição", "(LIVE) Duração média de visualização",
+  "GMV atribuído a vídeo", "Pedidos de SKU atribuídos a vídeo", "(Vídeo) Média de clientes diários", "(Vídeo) CTOR (pedido de SKU)",
+  "(Vídeo) GPM", "(Vídeo) Impressões do produto", "(Vídeo) Cliques no produto", "(Vídeo) CTR",
+  "Visualizações do vídeo", "Espectadores dos produtos do vídeo", "Itens vendidos da aba Loja", "Impressões da aba Loja",
+  "Média diária de clientes da aba Loja", "GMV", "Pedidos", "Clientes",
+  "Itens vendidos", "AOV", "Pedidos de SKU", "GMV atribuído a LIVE",
+  "GMV atribuído ao cartão de produto", "GMV atribuído a vídeo", "Itens cancelados e devolvidos", "GMV (com cofinanciamento do TikTok)",
+  "Reembolsos", "GMV de LIVE de criador", "GMV atribuído a LIVE do vendedor", "GMV de vídeos de criador",
+  "GMV atribuído a vídeos do vendedor", "Impressões únicas do produto", "Impressões do produto", "Cliques no produto",
+  "AOV (pedidos de SKU)", "Cliques únicos", "(Afiliados) GMV de conteúdo", "(Afiliados) Amostras enviadas",
+  "(Afiliados) Custo de envio estimado", "(Afiliados) Conteúdo total da amostra", "GMV atribuído à LIVE do criador", "GMV atribuído a vídeo de afiliados",
+  "(Afiliados) GMV de colaboração aberta", "(Afiliados) GMV de colaboração direcionada", "GMV de colaboração com agência parceira", "GMV atribuído ao criador",
+  "Itens vendidos atribuídos ao criador", "(Afiliados) Reembolsos", "(Afiliados) Itens reembolsados", "(Afiliados) AOV",
+  "(Afiliados) CTOR", "(Afiliados) Vídeos", "(Afiliados) Transmissões ao vivo", "(Afiliados) Média diária de produtos em colaborações",
+  "(Afiliados) Média diária de transmissões ao vivo com vendas", "(Afiliados) Média diária de vídeos com vendas", "(Afiliados) CTR", "Média diária de criadores que publicaram conteúdo",
+  "Média diária de criadores com vendas", "(Afiliados) Média diária de produtos vendidos", "(Afiliados) Média de clientes diários", "Criadores em colaborações",
+  "(Afiliados) Comissão estimada", "(Afiliados) Taxa fixa estimada",
+];
+const ORDEM_PT = ORDEM.map((d, i) => [NOMES_PT[i], d[1], d[2]]);
+
 async function lerRelatorio(arquivo, meta = {}) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(arquivo);
@@ -86,14 +110,15 @@ async function lerRelatorio(arquivo, meta = {}) {
   const avisos = [];
   // Coluna i -> definição: pelo nome em inglês (a n-ésima ocorrência de um nome repetido vai para a n-ésima da ORDEM).
   let defs;
-  if (cab.includes('Shop ID')) {
+  const tabela = cab.includes('Shop ID') ? ORDEM : cab.includes('ID da loja') ? ORDEM_PT : null;
+  if (tabela) {
     const vistos = {};
     defs = cab.map((nome) => {
       const k = (vistos[nome] = (vistos[nome] || 0) + 1);
-      return ORDEM.filter(([n]) => n === nome)[k - 1] || null;
+      return tabela.filter(([n]) => n === nome)[k - 1] || null;
     });
     const novas = cab.filter((n, i) => n && !defs[i]);
-    const faltam = ORDEM.filter(([n]) => !cab.includes(n)).map(([n]) => n);
+    const faltam = tabela.filter(([n]) => !cab.includes(n)).map(([n]) => n);
     if (novas.length) avisos.push(`colunas novas no export (ficam em "extras"): ${novas.join(', ')}`);
     if (faltam.length) avisos.push(`colunas que sumiram do export: ${faltam.join(', ')}`);
   } else if (cab.length === ORDEM.length) {
