@@ -120,7 +120,43 @@ function lerMacroLives(txt, meta = {}) {
   }
   const ids = new Set(lives.map((l) => l.room_id));
   if (ids.size !== lives.length) avisos.push(`${lives.length - ids.size} live(s) repetida(s) no mesmo arquivo`);
+  const h = corrigirFuso(lives);
+  if (h) avisos.push(`o horário do arquivo veio deslocado em ${h > 0 ? '+' : ''}${h} h (UTC em vez de Brasília); corrigido pelo room_id`);
   return { lives, avisos, cabecalho: cab };
 }
 
-module.exports = { lerMacroLives, lerCsv, COLUNAS, _t: { moeda, inteiro, duracao, local, utc } };
+// Fuso do arquivo. Em 17/12/2026 vimos que o "Horário de início" do export às vezes vem em UTC, não em Brasília, sem
+// aviso e sem mudar mais nada (na VM: 15/12 certo, 16/12 e 17/12 em UTC; no note, 09/12 e 11/12 também): 92 lives de
+// 02–15/12 ficaram 3 h adiantadas na base. Referência independente: o room_id do TikTok traz nos 32 bits de cima o
+// instante (unix, s) em que a sala foi criada, de 20 s a pouco mais de 1 min antes do início (conferido com o
+// created_at do painel). Para cada live, (início lido como Brasília − criação da sala) em horas; a moda do arquivo
+// dá o deslocamento (uma sala aberta horas antes da live não muda a moda). Se não for 0, desloca todas as lives.
+const criacaoSala = (roomId) => { try { return Number(BigInt(roomId) >> 32n) * 1000; } catch { return NaN; } };
+const localSP = (ms) => new Date(ms - 3 * 3600000).toISOString().replace('T', ' ').slice(0, 19);
+function deslocamentoHoras(lives) {
+  const votos = {};
+  for (const l of lives) {
+    const c = criacaoSala(l.room_id);
+    if (!l.inicio_ts || !Number.isFinite(c)) continue;
+    const d = (new Date(l.inicio_ts) - c) / 3600000, h = Math.round(d);
+    if (Math.abs(d - h) <= 0.25 && Math.abs(h) <= 14) votos[h] = (votos[h] || 0) + 1;
+  }
+  const [h] = Object.entries(votos).sort((a, b) => b[1] - a[1])[0] || [0];
+  return Number(h);
+}
+function corrigirFuso(lives) {
+  const h = deslocamentoHoras(lives);
+  if (!h) return 0;
+  for (const l of lives) {
+    for (const k of ['inicio', 'fim']) {
+      if (!l[k + '_ts']) continue;
+      const ms = new Date(l[k + '_ts']).getTime() - h * 3600000;
+      l[k + '_ts'] = new Date(ms).toISOString();
+      l[k + '_local'] = localSP(ms);
+    }
+    if (l.inicio_local) l.data = l.inicio_local.slice(0, 10);
+  }
+  return h;
+}
+
+module.exports = { lerMacroLives, lerCsv, COLUNAS, deslocamentoHoras, corrigirFuso, _t: { moeda, inteiro, duracao, local, utc } };
