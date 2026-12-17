@@ -15,6 +15,7 @@
     "test": "node --test test/*.test.js",
     "produtos": "node src/index.js produtos",
     "relatorio": "node src/index.js relatorio",
+    "relatorio-lives": "node src/index.js relatorio-lives",
     "servicos": "node src/index.js servicos",
     "sondar": "node src/index.js sondar",
     "seller": "node src/index.js seller",

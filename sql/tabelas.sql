@@ -266,6 +266,31 @@ SELECT data, r.lojas AS lojas_relatorio, s.lojas AS lojas_shop, r.gmv AS gmv_rel
   r.gmv_live - s.gmv_live AS dif_gmv_live, r.itens - s.itens AS dif_itens, r.gmv_criadores - s.gmv_afiliados AS dif_gmv_afiliados
 FROM r LEFT JOIN s USING (data);
 
+-- Relatório personalizado, dimensões Loja + LIVE da conta do TikTok (src/relatorio_lives.js, desde 17/12/2026): uma linha por
+-- leitura × loja × live, só as linhas com movimento; métricas do período lido (periodo_inicio–periodo_fim, normalmente os
+-- últimos 28 dias); data = dia em que a live começou. A tela é cortada pelo TikTok (não traz todas as lives): serve para
+-- descobrir lives que a macro não tem (contas oficiais das marcas, lives de antes da autorização) e o loja_id de cada live.
+CREATE TABLE IF NOT EXISTS `${DATASET}.relatorio_lives` (
+  periodo_inicio DATE, periodo_fim DATE, room_id STRING, loja_id STRING, loja_codigo STRING, loja_nome STRING, titulo STRING,
+  data DATE, inicio_local STRING, fim_local STRING, inicio_ts TIMESTAMP, fim_ts TIMESTAMP,
+  gmv_atribuido NUMERIC, gmv_direto NUMERIC, itens_atribuidos INT64, itens_vendidos INT64, espectadores INT64,
+  gpm_exibicao NUMERIC, taxa_visitantes FLOAT64, pedidos_atribuidos INT64, clientes INT64, duracao_s INT64,
+  visualizacoes INT64, comentarios INT64, compartilhamentos INT64, curtidas INT64, preco_medio NUMERIC, ctor FLOAT64,
+  duracao_media_s FLOAT64, novos_seguidores INT64, produtos INT64, impressoes_produto INT64, cliques_produto INT64, ctr FLOAT64,
+  extras STRING, lido_em TIMESTAMP
+) PARTITION BY DATE(lido_em) CLUSTER BY loja_id, room_id;
+
+-- Uma linha por live × loja, da leitura mais recente em que ela apareceu, com a marcação de quem está ou não na macro
+-- (Análise de LIVE) e se já tem Painel da LIVE coletado.
+CREATE OR REPLACE VIEW `${DATASET}.vw_relatorio_lives` AS
+SELECT r.* EXCEPT (rn),
+  r.room_id IN (SELECT room_id FROM `${DATASET}.macro_lives`) AS na_macro,
+  r.room_id IN (SELECT room_id FROM `${DATASET}.lives`) AS painel_coletado
+FROM (
+  SELECT *, ROW_NUMBER() OVER (PARTITION BY room_id, loja_id ORDER BY lido_em DESC) AS rn
+  FROM `${DATASET}.relatorio_lives`
+) r WHERE rn = 1;
+
 -- Seller Center › Análise de produtos (src/seller_produtos.js), desde 15/12/2026: lojas acessadas pelo Seller Center (hoje só a
 -- Suave Care). Uma linha por produto e export; métricas do grupo Tudo sem prefixo e por origem com prefixo (live_vend_,
 -- video_vend_, afil_, cartao_). Colunas geradas da lista do leitor (node src/seller_produtos.js --ddl).
