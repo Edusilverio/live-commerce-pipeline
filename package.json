@@ -20,6 +20,7 @@
     "sondar": "node src/index.js sondar",
     "seller": "node src/index.js seller",
     "operacao": "node src/index.js operacao",
+    "saude": "node src/index.js saude",
     "login-seller": "node src/index.js login-seller"
   },
   "dependencies": {

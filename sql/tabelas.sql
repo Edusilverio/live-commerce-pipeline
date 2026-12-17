@@ -104,20 +104,34 @@ CREATE TABLE IF NOT EXISTS `${DATASET}.shop_lojas` (
   extras JSON, bruto JSON, arquivo STRING, exportado_em TIMESTAMP
 ) PARTITION BY data CLUSTER BY loja_nome;
 
+-- Exports da Análise da loja com a chave da loja: loja_id; sem ele (exports de antes de 10/12/2026, quando o coletor ainda não
+-- capturava o ID), o ID que aquele nome tem nos outros exports; sem nenhum, o nome.
+CREATE OR REPLACE VIEW `${DATASET}.vw_shop_lojas` AS
+WITH ids AS (
+  SELECT loja_nome, ARRAY_AGG(loja_id ORDER BY exportado_em DESC LIMIT 1)[OFFSET(0)] AS id
+  FROM `${DATASET}.shop_lojas` WHERE loja_id IS NOT NULL GROUP BY 1
+)
+SELECT s.*, COALESCE(s.loja_id, ids.id, s.loja_nome) AS loja_chave
+FROM `${DATASET}.shop_lojas` s LEFT JOIN ids USING (loja_nome);
+
 -- Uma linha por loja e dia, do export mais recente daquele dia. GMV Real = GMV − GMV de afiliados (regra do comercial).
+-- A loja é identificada pela loja_chave, não pelo nome: o nome muda ("Passo Firme Centro" virou "Passo Firme Centro RJ"
+-- em 09/12/2026 e, separando por nome, o dia aparecia duas vezes). loja_nome = nome mais recente daquela loja.
 CREATE OR REPLACE VIEW `${DATASET}.vw_shop_diario` AS
-SELECT * EXCEPT (rn), gmv - IFNULL(gmv_afiliados, 0) AS gmv_real
+SELECT * EXCEPT (rn, loja_nome, nome_atual), nome_atual AS loja_nome, gmv - IFNULL(gmv_afiliados, 0) AS gmv_real
 FROM (
-  SELECT *, ROW_NUMBER() OVER (PARTITION BY data, loja_nome ORDER BY exportado_em DESC) AS rn
-  FROM `${DATASET}.shop_lojas` WHERE periodo_inicio = periodo_fim
+  SELECT *,
+    ROW_NUMBER() OVER (PARTITION BY data, loja_chave ORDER BY exportado_em DESC) AS rn,
+    FIRST_VALUE(loja_nome) OVER (PARTITION BY loja_chave ORDER BY data DESC, exportado_em DESC) AS nome_atual
+  FROM `${DATASET}.vw_shop_lojas` WHERE periodo_inicio = periodo_fim
 ) WHERE rn = 1;
 
 -- Conferência: soma dos dias × export do período (o mais recente de cada período e loja). Diferença ≠ 0 = investigar.
 CREATE OR REPLACE VIEW `${DATASET}.vw_shop_conferencia` AS
 WITH periodo AS (
   SELECT * FROM (
-    SELECT *, ROW_NUMBER() OVER (PARTITION BY periodo_inicio, periodo_fim, loja_nome ORDER BY exportado_em DESC) AS rn
-    FROM `${DATASET}.shop_lojas` WHERE periodo_fim > periodo_inicio
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY periodo_inicio, periodo_fim, loja_chave ORDER BY exportado_em DESC) AS rn
+    FROM `${DATASET}.vw_shop_lojas` WHERE periodo_fim > periodo_inicio
   ) WHERE rn = 1
 )
 SELECT p.periodo_inicio, p.periodo_fim, p.loja_nome, p.exportado_em AS periodo_exportado_em,
@@ -126,7 +140,7 @@ SELECT p.periodo_inicio, p.periodo_fim, p.loja_nome, p.exportado_em AS periodo_e
   p.gmv_afiliados AS afiliados_periodo, SUM(d.gmv_afiliados) AS afiliados_soma_dias, SUM(d.gmv_afiliados) - p.gmv_afiliados AS dif_afiliados,
   p.itens_vendidos AS itens_periodo, SUM(d.itens_vendidos) AS itens_soma_dias, SUM(d.itens_vendidos) - p.itens_vendidos AS dif_itens
 FROM periodo p
-LEFT JOIN `${DATASET}.vw_shop_diario` d ON d.loja_nome = p.loja_nome AND d.data BETWEEN p.periodo_inicio AND p.periodo_fim
+LEFT JOIN `${DATASET}.vw_shop_diario` d ON d.loja_chave = p.loja_chave AND d.data BETWEEN p.periodo_inicio AND p.periodo_fim
 GROUP BY 1, 2, 3, 4, 6, 7, 10, 13;
 
 -- Análise de vídeo › Lista de vídeos › "Exportar todos os dados de vídeo": uma linha por vídeo e por período exportado,
@@ -343,7 +357,7 @@ WITH p AS (
   FROM `${DATASET}.vw_seller_produtos_diario` GROUP BY 1, 2
 )
 SELECT p.*, s.gmv AS gmv_shop, s.itens_vendidos AS itens_shop, p.gmv - s.gmv AS dif_gmv, p.itens - s.itens_vendidos AS dif_itens
-FROM p LEFT JOIN `${DATASET}.vw_shop_diario` s ON s.data = p.data AND s.loja_nome = p.loja_nome;
+FROM p LEFT JOIN `${DATASET}.vw_shop_diario` s ON s.data = p.data AND s.loja_chave = p.loja_id;
 
 -- Autorizações das lojas (Gerenciamento de vendedores › Gerenciar serviços, src/servicos.js): uma foto por dia de todas as
 -- ordens de serviço. aut_bussola = libera os dados da Bússola (o que alimenta as extrações).
