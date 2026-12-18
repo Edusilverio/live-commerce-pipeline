@@ -1,20 +1,10 @@
 {
   "projeto": "seu-projeto-gcp",
-  "dataset": "tiktok_lives",
+  "dataset": "live_commerce",
   "local": "southamerica-east1",
   "bigquery": false,
-  "credenciais": "%USERPROFILE%/.credenciais/coletor-live-bq.json",
-  "chrome_path": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-  "headless": false,
+  "credenciais": "%USERPROFILE%/.credenciais/conta-de-servico.json",
   "pasta_exportacoes": "exportacoes",
   "pasta_dados": "dados",
-  "macro_dias_atualizar": 7,
-  "partner_center": {
-    "url": "https://partner.tiktokshop.com/compass/seller-service/live?live_tab=all_lives",
-    "perfil_dir": "perfis/partner-center",
-    "painel_url": "https://partner.tiktokshop.com/workbench/live/overview?room_id={room_id}&region=BR&biz_role=1&partner_id=7400000000000000099"
-  },
-  "pausa_entre_lives_s": 5,
-  "horas_para_estabilizar": 24,
-  "comentarios": "amostra"
+  "macro_dias_atualizar": 7
 }

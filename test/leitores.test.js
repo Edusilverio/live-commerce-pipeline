@@ -1,13 +1,9 @@
 // Leitores dos exports com arquivos montados aqui mesmo (sem TikTok, sem BigQuery, sem dados reais no Git).
 const test = require('node:test');
 const assert = require('node:assert');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
 const { lerVideos } = require('../src/videos');
 const { lerProdutos, COLUNAS: COL_PROD } = require('../src/produtos');
 const { deslocamentoHoras, corrigirFuso } = require('../src/macro_lives');
-const { lerLinha, temMovimento, livesForaDaMacro } = require('../src/relatorio_lives');
 
 const csv = (linhas) => linhas.map((l) => l.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(',')).join('\n');
 
@@ -68,41 +64,4 @@ test('fuso: export com horário em UTC é detectado pelo room_id e volta para Br
   assert.strictEqual(errado[0].inicio_ts, lives[0].inicio_ts);
   assert.strictEqual(errado[0].inicio_local, '2026-12-12 18:05:40');
   assert.strictEqual(errado[0].data, '2026-12-12');
-});
-
-test('relatório por LIVE: linha da tabela vira linha nossa, só com movimento', () => {
-  const avisos = [];
-  const d = { date_range: '2026-11-18~2026-12-15', shop_code: 'BRLC', shop_id: '7495', shop_name: 'Lumière Beauté', room_id: '7700000000000000123',
-    room_title: 'Live Lumière', live_time_info: '2026-11-19 19:00:12-2026-11-19 22:10:40', con_attr_cl_live_pay_amt: 'R$ 12.345,67',
-    server_watch_ucnt: '3,852', computed_enter_room_rate: '6.72%', live_list_duration: '3:10:28', computed_average_view_duration: '34.5',
-    bind_product_cnt: '33', metrica_nova: 'x' };
-  const l = lerLinha(d, { periodo_inicio: '2026-11-18', periodo_fim: '2026-12-15', lido_em: 'agora' }, avisos);
-  assert.deepStrictEqual(avisos, []);
-  assert.strictEqual(l.gmv_atribuido, 12345.67);
-  assert.strictEqual(l.espectadores, 3852);
-  assert.strictEqual(l.taxa_visitantes, 0.0672);
-  assert.strictEqual(l.duracao_s, 3 * 3600 + 10 * 60 + 28);
-  assert.strictEqual(l.data, '2026-11-19');
-  assert.strictEqual(l.inicio_ts, '2026-11-19T22:00:12.000Z');
-  assert.deepStrictEqual(JSON.parse(l.extras), { metrica_nova: 'x' });
-  assert.strictEqual(temMovimento(l), true);
-  // só produtos vinculados, nenhuma métrica: fica de fora
-  assert.strictEqual(temMovimento(lerLinha({ room_id: '1', bind_product_cnt: '20', con_attr_cl_live_pay_amt: 'R$ 0,00' }, {}, [])), false);
-  // valor que não entendemos vira aviso, não erro
-  lerLinha({ room_id: '2', server_watch_ucnt: 'muitos' }, {}, avisos);
-  assert.match(avisos[0], /não entendi server_watch_ucnt/);
-});
-
-test('relatório por LIVE: só as lives fora da macro vão para o coletor', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rl-'));
-  fs.mkdirSync(path.join(dir, 'relatorio_lives'));
-  fs.writeFileSync(path.join(dir, 'relatorio_lives', 'lives.json'), JSON.stringify({
-    111: { room_id: '111', loja_nome: 'Belle Rose', data: '2026-11-18' },
-    222: { room_id: '222', loja_nome: 'Verde Cosméticos', data: '2026-11-20' },
-  }));
-  const base = new Map([['222', { room_id: '222' }]]);
-  const fora = livesForaDaMacro({ pasta_dados: dir }, base);
-  assert.deepStrictEqual([...fora.keys()], ['111']);
-  assert.strictEqual(fora.get('111').fonte, 'relatorio');
-  assert.strictEqual(livesForaDaMacro({ pasta_dados: path.join(dir, 'nao-existe') }, base).size, 0);
 });

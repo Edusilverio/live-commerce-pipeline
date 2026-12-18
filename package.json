@@ -1,31 +1,16 @@
 {
-  "name": "coletor-live-bq",
-  "version": "0.1.0",
+  "name": "live-commerce-pipeline",
+  "version": "1.0.0",
   "private": true,
-  "description": "Coleta automática do LIVE Dashboard do TikTok Shop e carga no BigQuery (mesma leitura da extensão Coletor Live 2.3.1).",
+  "description": "Pipeline de dados de live commerce: leitores dos exports do TikTok Shop, carga no BigQuery e checagens de qualidade.",
   "type": "commonjs",
   "scripts": {
-    "login": "node src/index.js login",
-    "exportar": "node src/index.js exportar",
-    "reconstruir-base": "node src/index.js reconstruir-base",
-    "coletar": "node src/index.js coletar",
-    "shop": "node src/index.js shop",
-    "videos": "node src/index.js videos",
-    "criar-tabelas": "node src/index.js criar-tabelas",
     "test": "node --test test/*.test.js",
-    "produtos": "node src/index.js produtos",
-    "relatorio": "node src/index.js relatorio",
-    "relatorio-lives": "node src/index.js relatorio-lives",
-    "servicos": "node src/index.js servicos",
-    "sondar": "node src/index.js sondar",
-    "seller": "node src/index.js seller",
-    "operacao": "node src/index.js operacao",
-    "saude": "node src/index.js saude",
-    "login-seller": "node src/index.js login-seller"
+    "exemplos": "node scripts/gerar_exemplos.js",
+    "demo": "node scripts/demo.js"
   },
   "dependencies": {
     "@google-cloud/bigquery": "^7.9.0",
-    "exceljs": "^4.4.0",
-    "playwright": "^1.48.0"
+    "exceljs": "^4.4.0"
   }
 }
